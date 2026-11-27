@@ -23,7 +23,7 @@ static char const id[]="$Id: dispdef.c,v 1.2 1999/08/19 00:43:46 vitus Exp $";
 #define INCL_DOS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"

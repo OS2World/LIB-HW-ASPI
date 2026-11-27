@@ -1,28 +1,28 @@
 /*
- * $Source: r:/source/aspi/RCS/rewind.c,v $
+ * $Source: r:/source/aspi/RCS/mount.c,v $
  * $Revision: 1.4 $
- * $Date: 1999/08/18 00:12:41 $
+ * $Date: 1999/08/18 00:14:02 $
  * $Locker:  $
  *
- *	ASPI Interface Library, REWIND
+ *	ASPI Interface Library, MOUNT
  *
- * $Log: rewind.c,v $
- * Revision 1.4  1999/08/18 00:12:41  vitus
+ * $Log: mount.c,v $
+ * Revision 1.4  1999/08/18 00:14:02  vitus
  * - updated location of defines.h (moved)
  * - changed function comments to new layout
  *
- * Revision 1.3  1997/09/22 02:24:49  vitus
- * commented
+ * Revision 1.3  1997/09/22 02:24:20  vitus
+ * documented
  *
- * Revision 1.2  1997/09/18 02:01:21  vitus
+ * Revision 1.2  1997/09/18 02:00:10  vitus
  * changed to new header file names
  *
- * Revision 1.1  1997/09/12 00:01:28  vitus
+ * Revision 1.1  1997/09/12 00:19:09  vitus
  * Initial revision
  * ----------------------------------------
  * Sample code to demonstrate use of ASPI Interface.
  */
-static char const id[]="$Id: rewind.c,v 1.4 1999/08/18 00:12:41 vitus Exp $";
+static char const id[]="$Id: mount.c,v 1.4 1999/08/18 00:14:02 vitus Exp $";
 
 #include <string.h>
 #include <stdlib.h>
@@ -31,7 +31,7 @@ static char const id[]="$Id: rewind.c,v 1.4 1999/08/18 00:12:41 vitus Exp $";
 #define INCL_ERRORS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"
@@ -42,24 +42,31 @@ static char const id[]="$Id: rewind.c,v 1.4 1999/08/18 00:12:41 vitus Exp $";
 
 
 /*# ----------------------------------------------------------------------
- * AspiRewind(ha,target,lun)
+ * AspiMount(ha,target,lun,mount)
  *
  * PARAMETER
  *	ha,target,lun	addresses device
+ *	mount		0: unmount
+ *			1: mount
+ *			2: unmount and eject (disks)
+ *			3: mount and retention (tapes)
  *
- * RETURNS	
+ * RETURNS
  *	APIRET
  *
  * GLOBAL
  *	hsLastSense	updated
  *
  * DESPRIPTION
- *	Rewinds medium in sequential devices.
+ *	Issues START STOP/LOAD UNLOAD command.  Usable for removable media in
+ *	direct or sequential access devices.
  *
  * REMARKS
+ *	Don't send this command to scanner devices: they will start to scan.
+ *	Don't send this command to printer devices: they will stop to print.
  */
 PUBLIC APIRET _System
-AspiRewind(UCHAR ha,UCHAR target,UCHAR lun)
+AspiMount(UCHAR ha,UCHAR target,UCHAR lun,UCHAR mount)
 {
     APIRET		rc;
     size_t const	srbsize = sizeof(ASPI_SRB_EXECUTE_IO)
@@ -81,11 +88,11 @@ AspiRewind(UCHAR ha,UCHAR target,UCHAR lun)
     srb->SenseDataLen = sizeof(SCSI_REQSENSE_DATA);
 
     srb->CDBLen = 6;
-    srb->CDB[0] = SCSI_REWIND;
+    srb->CDB[0] = SCSI_LOAD_UNLOAD;
     srb->CDB[1] = (lun << 5);
     srb->CDB[2] = 0;
     srb->CDB[3] = 0;
-    srb->CDB[4] = 0;
+    srb->CDB[4] = mount & 0x03;
     srb->CDB[5] = 0;
 
     rc = AspiSendSRB(&srb->SRBHdr, srbsize);

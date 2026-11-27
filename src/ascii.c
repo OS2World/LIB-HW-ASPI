@@ -26,7 +26,7 @@ static char const id[]="$Id: ascii.c,v 1.3 1999/08/18 00:17:03 vitus Exp $";
 #define INCL_DOS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"

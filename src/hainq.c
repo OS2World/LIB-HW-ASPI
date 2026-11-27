@@ -29,7 +29,7 @@ static char const id[]="$Id: hainq.c,v 1.4 1999/08/18 00:14:22 vitus Exp $";
 #define INCL_DOS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"

@@ -25,7 +25,7 @@ static char const id[]="$Id: inquiry.c,v 1.2 1999/08/18 00:13:23 vitus Exp $";
 #define INCL_ERRORS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"

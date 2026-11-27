@@ -1,19 +1,29 @@
 /*
- * $Source: r:/source/aspi/RCS/defects.c,v $
- * $Revision: 1.1 $
- * $Date: 1999/08/18 02:01:08 $
+ * $Source: r:/source/aspi/RCS/modesense.c,v $
+ * $Revision: 1.4 $
+ * $Date: 1999/08/18 00:13:03 $
  * $Locker:  $
  *
- *	ASPI Interface Library, READ DEFECT DATA
+ *	ASPI Interface Library, MODE SENSE
  *
- * $Log: defects.c,v $
- * Revision 1.1  1999/08/18 02:01:08  vitus
+ * $Log: modesense.c,v $
+ * Revision 1.4  1999/08/18 00:13:03  vitus
+ * - updated location of defines.h (moved)
+ * - changed function comments to new layout
+ *
+ * Revision 1.3  1997/09/22 02:25:22  vitus
+ * commented
+ *
+ * Revision 1.2  1997/09/18 01:35:32  vitus
+ * allocate srb from heap
+ * mode sense (6 or 10) depending on data size
+ *
+ * Revision 1.1  1997/09/08 02:56:05  vitus
  * Initial revision
- *
  * ----------------------------------------
  * Sample code to demonstrate use of ASPI Interface.
  */
-static char const id[]="$Id: defects.c,v 1.1 1999/08/18 02:01:08 vitus Exp $";
+static char const id[]="$Id: modesense.c,v 1.4 1999/08/18 00:13:03 vitus Exp $";
 
 #include <assert.h>
 #include <string.h>
@@ -23,7 +33,7 @@ static char const id[]="$Id: defects.c,v 1.1 1999/08/18 02:01:08 vitus Exp $";
 #define INCL_ERRORS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"
@@ -34,13 +44,13 @@ static char const id[]="$Id: defects.c,v 1.1 1999/08/18 02:01:08 vitus Exp $";
 
 
 /*# ----------------------------------------------------------------------
- * AspiDefectData(ha,target,lun,pg,format,buf,bufsiz)
+ * AspiModeSense(ha,target,lun,page,which,buf,bufsiz)
  *
  * PARAMETER
  *	ha,target,lun	addresses device
- *	pg		primary defects (0) or grown defects (1)
- *	format		preferred format of list
- *	buf,bufsiz	defects plus header
+ *	page		mode page to read
+ *	which		0 = current values
+ *	buf,bufsiz	mode pages plus header
  *
  * RETURNS
  *	APIRET
@@ -49,21 +59,20 @@ static char const id[]="$Id: defects.c,v 1.1 1999/08/18 02:01:08 vitus Exp $";
  *	strLastSense		updated
  *
  * DESPRIPTION
- *	Uses READ DEFECT DATA (10 or 12) to read all defects.
+ *	Uses MODE SENSE(6 or 10) to read one or all mode pages.
  *
  * REMARKS
- *	See SCSI spec for possible formats of defect lists.
+ *	See SCSI spec for format of mode pages.
  */
 PUBLIC APIRET _System
-AspiDefectData(UCHAR ha,UCHAR target,UCHAR lun,
-	       UCHAR pg,UCHAR format,PVOID buf,ULONG bufsiz)
+AspiModeSense(UCHAR ha,UCHAR target,UCHAR lun,
+	      UCHAR page,UCHAR which,PVOID buf,ULONG bufsiz)
 {
     APIRET		rc;
     size_t const	srbsize = sizeof(ASPI_SRB_EXECUTE_IO)
-				+ (bufsiz > 65535 ? 12 : 10)
+				+ (bufsiz > 255 ? 10 : 6)
 				+ sizeof(SCSI_REQSENSE_DATA);
     PASPI_SRB_EXECUTE_IO srb = malloc(srbsize);
-
 
     if( srb == NULL )
 	return ERROR_NOT_ENOUGH_MEMORY;
@@ -79,37 +88,31 @@ AspiDefectData(UCHAR ha,UCHAR target,UCHAR lun,
     srb->pDataBuffer = buf;
     srb->SenseDataLen = sizeof(SCSI_REQSENSE_DATA);
 
-    assert( pg <= 1 );
-    assert( format <= 0x07 );
-    if( bufsiz > 65535 )
-    {
-	srb->CDBLen = 12;
-	srb->CDB[0] = SCSI_READ_DEFECT_DATA_12;
-	srb->CDB[1] = (lun << 5) | (pg == 0 ? 0x10 : 0x08) | format;
-	srb->CDB[2] = 0;
-	srb->CDB[3] = 0;
-	srb->CDB[4] = 0;
-	srb->CDB[5] = 0;
-	srb->CDB[6] = HIUCHAR(HIUSHORT(bufsiz));
-	srb->CDB[7] = LOUCHAR(HIUSHORT(bufsiz));
-	srb->CDB[8] = HIUCHAR(LOUSHORT(bufsiz));
-	srb->CDB[9] = LOUCHAR(LOUSHORT(bufsiz));
-	srb->CDB[10] = 0;
-	srb->CDB[11] = 0;
-    }
-    else
+    assert( page <= 0x3F );
+    assert( which <= 0x03 );
+    if( bufsiz > 255 )
     {
 	srb->CDBLen = 10;
-	srb->CDB[0] = SCSI_READ_DEFECT_DATA;
+	srb->CDB[0] = SCSI_MODE_SENSE_10;
 	srb->CDB[1] = (lun << 5) | 0x00;
-	srb->CDB[2] = (pg == 0 ? 0x10 : 0x08) | format;
+	srb->CDB[2] = (which << 6) | page;
 	srb->CDB[3] = 0;
 	srb->CDB[4] = 0;
 	srb->CDB[5] = 0;
 	srb->CDB[6] = 0;
-	srb->CDB[7] = HIUCHAR(LOUSHORT(bufsiz));
-	srb->CDB[8] = LOUCHAR(LOUSHORT(bufsiz));
+	srb->CDB[7] = HIUCHAR((USHORT)bufsiz);
+	srb->CDB[8] = LOUCHAR((USHORT)bufsiz);
 	srb->CDB[9] = 0;
+    }
+    else
+    {
+	srb->CDBLen = 6;
+	srb->CDB[0] = SCSI_MODE_SENSE;
+	srb->CDB[1] = (lun << 5) | 0x00;
+	srb->CDB[2] = (which << 6) | page;
+	srb->CDB[3] = 0;
+	srb->CDB[4] = (UCHAR)bufsiz;
+	srb->CDB[5] = 0;
     }
 
     rc = AspiSendSRB(&srb->SRBHdr, srbsize);
@@ -127,6 +130,5 @@ AspiDefectData(UCHAR ha,UCHAR target,UCHAR lun,
 	       sizeof(SCSI_REQSENSE_DATA));
     }
     free(srb);
-
     return rc;
 }

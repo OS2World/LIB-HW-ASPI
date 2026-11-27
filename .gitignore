@@ -1,0 +1,7 @@
+*.obj
+*.res
+*.map
+*.log
+*.err
+*.lst
+sample/*.exe

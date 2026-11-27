@@ -1,39 +1,39 @@
 /*
- * $Source: r:/source/aspi/RCS/dispg.c,v $
+ * $Source: r:/source/aspi/RCS/tape.c,v $
  * $Revision $
- * $Date: 1999/08/18 00:17:37 $
+ * $Date: 1999/08/18 00:19:30 $
  * $Locker:  $
  *
- *	Display mode sense page <x>
+ *	Play with tape device.
  *
- * $Log: dispg.c,v $
- * Revision 1.3  1999/08/18 00:17:37  vitus
+ * $Log: tape.c,v $
+ * Revision 1.3  1999/08/18 00:19:30  vitus
  * - updated location of defines.h (moved)
  *
- * Revision 1.2  1997/09/22 02:27:07  vitus
+ * Revision 1.2  1997/09/22 02:27:32  vitus
  * uses AH*() routines from library
  *
- * Revision 1.1  1997/09/18 01:34:24  vitus
+ * Revision 1.1  1997/09/18 01:39:43  vitus
  * Initial revision
  * ----------------------------------------
  * Sample code to demonstrate use of ASPI Interface.
  */
-static char const id[]="$Id: dispg.c,v 1.3 1999/08/18 00:17:37 vitus Exp $";
+static char const id[]="$Id: tape.c,v 1.3 1999/08/18 00:19:30 vitus Exp $";
 
 #include <stdio.h>
+#include <string.h>
 
 #define INCL_DOS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"
 
 
 
-UCHAR	data[5000];
-
+UCHAR	buffer[5000];
 
 
 
@@ -60,26 +60,26 @@ DumpBuffer(PVOID const arg1,ULONG const len)
 
 
 
+
+
 PUBLIC int
 main(int argc,char *argv[])
 {
-    APIRET	rc;
-    unsigned	ha = -1, target = -1, lun = -1;
-    unsigned	pgno = -1;
+    APIRET		rc;
+    unsigned		ha = -1, target = -1, lun = -1;
     UCHAR	type;				/* see SCSI spec */
 
-    if( argc == 5 )
+    if( argc == 4 )
     {
 	sscanf(argv[1], " %u", &ha);
 	sscanf(argv[2], " %u", &target);
 	sscanf(argv[3], " %u", &lun);
-	sscanf(argv[4], " %u", &pgno);
     }
-    if( ha > 7  ||  target > 7  ||  lun > 7  ||  pgno > 0x3F )
+    if( ha > 7  ||  target > 7  ||  lun > 7 )
     {
 	fprintf(stderr,
 		"Invalid parameter\n"
-		"usage: dispg <ha> <target> <lun> <pgno>\n");
+		"usage: tape <ha> <target> <lun>\n");
 	return 1;
     }
 
@@ -87,7 +87,7 @@ main(int argc,char *argv[])
     rc = AspiOpen(0);
     if( rc != 0 )
     {
-	fprintf(stderr, "AspiOpen - rc %lu\n", rc);
+	fprintf(stderr, "AspiOpen - rc %lu (%#lx)\n", rc, rc);
 	return rc;
     }
 
@@ -104,17 +104,42 @@ main(int argc,char *argv[])
 	       ha, target, lun,
 	       AHInquiryType(type), AHInquiryQual(type));
 
-	rc = AspiModeSense(ha, target, lun, pgno, 0, data, 250);
+	rc = AspiMount(ha, target, lun, 1);
 	if( rc != 0 )
 	{
-	    fprintf(stderr, "AspiModeSense - rc %lu (%#lx)\n", rc, rc);
+	    fprintf(stderr, "AspiMount - rc %lu (%#lx)\n", rc, rc);
 	    DumpBuffer(&strLastSense, sizeof(strLastSense));
-	    AHSense(data, &strLastSense),	printf(data);
 	    break;
 	}
 
-	printf("Dumping mode sense buffer\n");
-	DumpBuffer(data, data[0]);
+	rc = AspiRewind(ha, target, lun);
+	if( rc != 0 )
+	{
+	    fprintf(stderr, "AspiRewind - rc %lu (%#lx)\n", rc, rc);
+	    DumpBuffer(&strLastSense, sizeof(strLastSense));
+	    break;
+	}
+
+	memset(buffer, 0, sizeof(buffer));
+	rc = AspiReadSeq(ha, target, lun, 1, 1, buffer, sizeof(buffer));
+	if( rc != 0 )
+	{
+	    fprintf(stderr, "AspiReadSeq - rc %lu (%#lx)\n", rc, rc);
+	    DumpBuffer(&strLastSense, sizeof(strLastSense));
+	}
+	else
+	{
+	    printf("Dumping read buffer\n");
+	    DumpBuffer(buffer, 512);
+	}
+
+	rc = AspiMount(ha, target, lun, 0);
+	if( rc != 0 )
+	{
+	    fprintf(stderr, "AspiMount - rc %lu (%#lx)\n", rc, rc);
+	    DumpBuffer(&strLastSense, sizeof(strLastSense));
+	    break;
+	}
     }
     while( 0 );
 

@@ -38,7 +38,7 @@ static char const id[]="$Id: scache.c,v 1.6 1999/08/18 00:20:01 vitus Exp $";
 #define INCL_DOS
 #include <os2.h>
 
-#include "../lib/defines.h"
+#include "defines.h"
 #include "scsi.h"
 #include "srb.h"
 #include "aspio.h"
